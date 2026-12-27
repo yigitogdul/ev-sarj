@@ -3,40 +3,49 @@
 <head>
 <meta charset="utf-8">
 <title>Akıllı EV şarj sistemi</title>
-<meta name="description" content="Dinamik yük yönetimli akıllı EV şarj sistemi bitirme projesinin tanıtım sayfası. Ziyaretçi ev bölümlerini açıp kapatır ve araç şarj sınırının nasıl değiştiğini görür. Çalışma adımları, donanım, pin bağlantıları ve STM32 kaynak kodu bölümü vardır. Posterdeki QR koddan açılır.">
+<meta name="description" content="Dinamik Yük Yönetimli Akıllı Elektrikli Araç Şarj Sistem Tasarımı. İzmir Bakırçay Üniversitesi Elektrik-Elektronik Mühendisliği bitirme projesi. Yiğit Ögdül ve Sıla Yılmaz.">
+<meta name="theme-color" content="#00a5b5">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&family=JetBrains+Mono&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#eef7f1);--mist:light-dark(#eafaf2,#0e2118);--line:light-dark(#cfe5da,#24402f);--soft:light-dark(#46534c,#a9bdb1);--green:#00a862;--ev:light-dark(#0b0b10,#eef7f1)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--bg:#fff;--ink:#17282b;--mist:#e8f6f8;--line:#c5e3e7;--soft:#465b5f;--ana:#00a5b5;--koyu:#063d45}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Open Sans",system-ui,sans-serif;overflow-x:clip}
 .band{padding:clamp(28px,5vw,60px) max(5vw,16px)}.in{max-width:1000px;margin:auto}
-h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0}
-h1{font-size:clamp(32px,6vw,52px);font-weight:700;max-width:17ch}h2{font-size:clamp(25px,4vw,34px);font-weight:700;margin-bottom:18px}
+h1,h2,.num{line-height:1.15;margin:0}
+h1{font-size:clamp(28px,5vw,46px);font-weight:800;max-width:24ch}h2{font-size:clamp(25px,4vw,34px);font-weight:700;margin-bottom:18px}
 p{max-width:65ch;margin:12px 0}
-pre{overflow-x:auto;margin:0;padding:18px;background:#0b1510;color:#e4f5eb;font:14px/1.6 "JetBrains Mono",monospace;border-radius:8px}
+pre{overflow-x:auto;margin:0;padding:18px;background:#06262b;color:#e6f5f7;font:14px/1.6 "JetBrains Mono",monospace;border-radius:8px}
 button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<style>
+header{background:var(--ana);color:#04252a}
+.okul{font-weight:600;margin:0 0 14px}
+#video{position:relative;aspect-ratio:16/9;margin-top:26px;border-radius:10px;overflow:hidden;background:var(--koyu)}
+#video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+</style>
 <header class="band"><div class="in">
-<h1>Dinamik yük yönetimli akıllı EV şarj sistemi</h1>
+<p class="okul">İzmir Bakırçay Üniversitesi<br>Elektrik-Elektronik Mühendisliği, bitirme projesi</p>
+<h1>Dinamik Yük Yönetimli Akıllı Elektrikli Araç Şarj Sistem Tasarımı</h1>
 <p>Ev ve araç aynı kaynağı paylaşıyor. Evde tüketim artınca sistem araca ayrılan akımı düşürür. Amaç, toplam akımı 1700 mA sınırında tutmak.</p>
+<div id="video"><iframe src="https://www.youtube-nocookie.com/embed/v4TKOr2aNaI?rel=0&playsinline=1" title="Projenin çalışma videosu" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
 </div></header>
 
 <style>
-#demo{background:var(--green);color:#04150c}
+#demo{background:var(--koyu);color:#fff}
 #demo h2{margin-bottom:6px}
 #sw{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0 24px}
-#sw button{min-height:64px;border:2px solid #04150c;border-radius:8px;background:transparent;text-align:left;padding:10px 14px;font-weight:600}
+#sw button{min-height:64px;border:2px solid #fff;border-radius:8px;background:transparent;text-align:left;padding:10px 14px;font-weight:600}
 #sw span{display:block;font-weight:400;font-size:14px}
-#sw [aria-pressed=true]{background:#04150c;color:#fff}
+#sw [aria-pressed=true]{background:var(--ana);border-color:var(--ana);color:#04252a}
+#sw button:focus-visible{outline-color:#fff}
 .read{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .read .num{font-size:clamp(27px,7vw,56px);font-weight:700;display:block}
-.bar{display:flex;height:44px;border:2px solid #04150c;border-radius:8px;overflow:hidden;margin:20px 0 6px}
-.bar i{display:block;transition:width .3s}#b1{background:#04150c}#b2{background:#fff}
+.bar{display:flex;height:44px;border:2px solid #fff;border-radius:8px;overflow:hidden;margin:20px 0 6px}
+.bar i{display:block;transition:width .3s}#b1{background:var(--ana)}#b2{background:#fff}
 .key{display:flex;justify-content:space-between;font-size:14px}
 #msg{font-weight:600;margin-bottom:0}
 @media(max-width:600px){#sw{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -51,14 +60,14 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3p
 <div>Toplam<span class="num" id="tp"></span>mA</div>
 </div>
 <div class="bar" aria-hidden="true"><i id="b1"></i><i id="b2"></i></div>
-<div class="key"><span>Siyah: ev, beyaz: araç</span><span>Sınır 1700 mA</span></div>
+<div class="key"><span>Turkuaz: ev, beyaz: araç</span><span>Sınır 1700 mA</span></div>
 <p id="msg" aria-live="polite"></p>
 <p style="font-size:14px">Bu bölüm kontrol kuralının hesabıdır, canlı ölçüm göstermez.</p>
 </div></section>
 
 <style>
 ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
-li{border-top:3px solid var(--green);padding-top:12px}li b{display:block;font-size:18px;margin-bottom:4px}li span{color:var(--soft)}
+li{border-top:4px solid var(--ana);padding-top:12px}li b{display:block;font-size:18px;margin-bottom:4px}li span{color:var(--soft)}
 @media(max-width:760px){ol{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){ol{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -74,7 +83,7 @@ li{border-top:3px solid var(--green);padding-top:12px}li b{display:block;font-si
 
 <style>
 #kod{background:var(--mist)}#kod h3{font-size:19px;margin:30px 0 4px}
-#kod pre i{color:#86b89c;font-style:normal}#tam{max-height:70vh;overflow:auto}
+#kod pre i{color:#7fbfc8;font-style:normal}#tam{max-height:70vh;overflow:auto}
 #kop{min-height:44px;padding:0 20px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);font-weight:600;margin:6px 0 12px}
 </style>
 <section id="kod" class="band"><div class="in">
@@ -106,6 +115,17 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:11px 12p
 </tbody></table>
 <p>Şu anki sürüm akımı ölçer, araca ayrılacak akımı hesaplar ve ekrana yazar. X9C103S bağlandığında şarj akımı otomatik ayarlanacak.</p>
 </div></section>
+
+<style>
+footer{background:var(--ana);color:#04252a}
+footer .in{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+footer p{margin:0}footer b{display:block;font-size:20px}
+@media(max-width:480px){footer .in{grid-template-columns:minmax(0,1fr)}}
+</style>
+<footer class="band"><div class="in">
+<p>Hazırlayanlar<b>Yiğit Ögdül</b><b>Sıla Yılmaz</b></p>
+<p>Danışman<b>İbrahim Gökçe Yayla</b></p>
+</div></footer>
 <script>
 {
 const yuk=[270,600,340,410],acik=[true,true,true,false],$=i=>document.getElementById(i);
