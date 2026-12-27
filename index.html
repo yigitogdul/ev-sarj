@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Akıllı EV şarj sistemi</title>
+<meta name="description" content="Dinamik yük yönetimli akıllı EV şarj sistemi bitirme projesinin tanıtım sayfası. Ziyaretçi ev bölümlerini açıp kapatır ve araç şarj sınırının nasıl değiştiğini görür. Çalışma adımları, donanım, pin bağlantıları ve STM32 kaynak kodu bölümü vardır. Posterdeki QR koddan açılır.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#eef7f1);--mist:light-dark(#eafaf2,#0e2118);--line:light-dark(#cfe5da,#24402f);--soft:light-dark(#46534c,#a9bdb1);--green:#00a862;--ev:light-dark(#0b0b10,#eef7f1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,5vw,60px) max(5vw,16px)}.in{max-width:1000px;margin:auto}
+h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,6vw,52px);font-weight:700;max-width:17ch}h2{font-size:clamp(25px,4vw,34px);font-weight:700;margin-bottom:18px}
+p{max-width:65ch;margin:12px 0}
+pre{overflow-x:auto;margin:0;padding:18px;background:#0b1510;color:#e4f5eb;font:14px/1.6 "JetBrains Mono",monospace;border-radius:8px}
+button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>Dinamik yük yönetimli akıllı EV şarj sistemi</h1>
+<p>Ev ve araç aynı kaynağı paylaşıyor. Evde tüketim artınca sistem araca ayrılan akımı düşürür. Amaç, toplam akımı 1700 mA sınırında tutmak.</p>
+</div></header>
+
+<style>
+#demo{background:var(--green);color:#04150c}
+#demo h2{margin-bottom:6px}
+#sw{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0 24px}
+#sw button{min-height:64px;border:2px solid #04150c;border-radius:8px;background:transparent;text-align:left;padding:10px 14px;font-weight:600}
+#sw span{display:block;font-weight:400;font-size:14px}
+#sw [aria-pressed=true]{background:#04150c;color:#fff}
+.read{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.read .num{font-size:clamp(27px,7vw,56px);font-weight:700;display:block}
+.bar{display:flex;height:44px;border:2px solid #04150c;border-radius:8px;overflow:hidden;margin:20px 0 6px}
+.bar i{display:block;transition:width .3s}#b1{background:#04150c}#b2{background:#fff}
+.key{display:flex;justify-content:space-between;font-size:14px}
+#msg{font-weight:600;margin-bottom:0}
+@media(max-width:600px){#sw{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section id="demo" class="band"><div class="in">
+<h2>Bölümleri aç, şarjı izle</h2>
+<p>Dört ev bölümüne dokunup açın veya kapatın.</p>
+<div id="sw"></div>
+<div class="read">
+<div>Ev yükü<span class="num" id="ev"></span>mA</div>
+<div>Şarj sınırı<span class="num" id="sj"></span>mA</div>
+<div>Toplam<span class="num" id="tp"></span>mA</div>
+</div>
+<div class="bar" aria-hidden="true"><i id="b1"></i><i id="b2"></i></div>
+<div class="key"><span>Siyah: ev, beyaz: araç</span><span>Sınır 1700 mA</span></div>
+<p id="msg" aria-live="polite"></p>
+<p style="font-size:14px">Bu bölüm kontrol kuralının hesabıdır, canlı ölçüm göstermez.</p>
+</div></section>
+
+<style>
+ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+li{border-top:3px solid var(--green);padding-top:12px}li b{display:block;font-size:18px;margin-bottom:4px}li span{color:var(--soft)}
+@media(max-width:760px){ol{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){ol{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band"><div class="in">
+<h2>Nasıl karar veriyor?</h2>
+<ol>
+<li><b>Ölç</b><span>ACS712 akım sensörü 12 V hattındaki akımı okur.</span></li>
+<li><b>Hesapla</b><span>STM32, 1700 mA sınırından ev yükünü çıkarır.</span></li>
+<li><b>Ayır</b><span>Araca verilebilecek akımı belirler, en fazla 600 mA.</span></li>
+<li><b>Göster</b><span>Değerler ve durum mesajı LCD ekrana yazılır.</span></li>
+</ol>
+</div></section>
+
+<style>
+#kod{background:var(--mist)}#kod h3{font-size:19px;margin:30px 0 4px}
+#kod pre i{color:#86b89c;font-style:normal}#tam{max-height:70vh;overflow:auto}
+#kop{min-height:44px;padding:0 20px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);font-weight:600;margin:6px 0 12px}
+</style>
+<section id="kod" class="band"><div class="in">
+<h2>Kaynak kod</h2>
+<p>Araca ayrılan akımı belirleyen kural:</p>
+<pre><code>bos = I_TOTAL_LIMIT_MA - ev_ma;
+if (bos &lt; 0) bos = 0;
+return (bos &lt; s) ? bos : s;</code></pre>
+<p><b>s</b>, pilin durumuna göre izin verilen en yüksek akımdır ve 600 mA değerini geçmez. Pil dolmaya yaklaşınca azalır, pil yoksa veya doluysa sıfır olur.</p>
+<h3>main.c</h3>
+<p>STM32CubeIDE, C dili, 708 satır. Kutunun içinde kaydırabilirsiniz.</p>
+<button id="kop" type="button">Kodu kopyala</button>
+<pre id="tam" tabindex="0" aria-label="main.c kaynak kodu"><code id="src">Kod yükleniyor...</code></pre>
+</div></section>
+
+<style>
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:11px 12px 11px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600}td:first-child{font-weight:600}
+</style>
+<section class="band"><div class="in">
+<h2>Donanım</h2>
+<table><thead><tr><th>Parça</th><th>Görevi</th><th>Pin</th></tr></thead><tbody>
+<tr><td>NUCLEO-F103RB</td><td>Kontrol kartı, C ile programlandı</td><td>–</td></tr>
+<tr><td>ACS712-05B</td><td>Akım ölçümü</td><td>PA0</td></tr>
+<tr><td>Gerilim bölücü</td><td>Pil gerilimi ölçümü</td><td>PA1</td></tr>
+<tr><td>16x2 I2C LCD</td><td>Akım ve durum mesajları</td><td>PB6, PB7</td></tr>
+<tr><td>X9C103S</td><td>Planlanan: şarj akımını otomatik ayarlayacak dijital potansiyometre</td><td>PA5, PA6, PA7</td></tr>
+<tr><td>XL4015</td><td>Li-Po pil için şarj katı</td><td>–</td></tr>
+<tr><td>Li-Po pil</td><td>Aracı temsil eder: 3,7 V, 1000 mAh</td><td>–</td></tr>
+</tbody></table>
+<p>Şu anki sürüm akımı ölçer, araca ayrılacak akımı hesaplar ve ekrana yazar. X9C103S bağlandığında şarj akımı otomatik ayarlanacak.</p>
+</div></section>
+<script>
+{
+const yuk=[270,600,340,410],acik=[true,true,true,false],$=i=>document.getElementById(i);
+$('sw').innerHTML=yuk.map((y,i)=>`<button id="s${i}" type="button">Bölüm ${i+1}<span>${y} mA</span></button>`).join('');
+const ciz=()=>{
+ const ev=yuk.reduce((t,y,i)=>t+(acik[i]?y:0),0),sj=Math.min(600,Math.max(0,1700-ev));
+ yuk.forEach((y,i)=>$('s'+i).setAttribute('aria-pressed',acik[i]));
+ $('ev').textContent=ev;$('sj').textContent=sj;$('tp').textContent=ev+sj;
+ $('b1').style.width=ev/17+'%';$('b2').style.width=sj/17+'%';
+ $('msg').textContent=sj<600?`Ev yükü arttı, araca ayrılan akım ${sj} mA değerine düştü.`:'Yeterli akım var, araca en yüksek akım ayrılabilir.';
+};
+yuk.forEach((y,i)=>$('s'+i).addEventListener('click',()=>{acik[i]=!acik[i];ciz()}));
+ciz();
+fetch('main.c').then(r=>r.ok?r.text():Promise.reject()).then(t=>{
+ $('src').innerHTML=t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\/\*[\s\S]*?\*\//g,'<i>$&</i>');
+}).catch(()=>{$('src').textContent='Kod yüklenemedi, sayfayı yenileyin.'});
+$('kop').addEventListener('click',async()=>{
+ const b=$('kop');
+ try{await navigator.clipboard.writeText($('src').textContent);b.textContent='Kopyalandı'}
+ catch(e){getSelection().selectAllChildren($('src'));b.textContent='Kod seçildi, elle kopyalayın'}
+ setTimeout(()=>b.textContent='Kodu kopyala',2500);
+});
+}
+</script>
+</body>
+</html>
